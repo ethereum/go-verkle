@@ -3,6 +3,7 @@ package verkle
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"math/big"
 	"testing"
 
@@ -236,4 +237,33 @@ func word32(tag byte) []byte {
 	b := make([]byte, 32)
 	b[31] = tag
 	return b
+}
+
+func TestParseNodeTruncatedPayloads(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		data []byte
+	}{
+		{"leaf_65_bytes", append([]byte{leafType}, make([]byte, 64)...)},
+		{"leaf_127_bytes", append([]byte{leafType}, make([]byte, 126)...)},
+		{"leaf_255_bytes", append([]byte{leafType}, make([]byte, 254)...)},
+		{"eoa_65_bytes", append([]byte{eoAccountType}, make([]byte, 64)...)},
+		{"eoa_191_bytes", append([]byte{eoAccountType}, make([]byte, eoaLeafSize-2)...)},
+		{"single_slot_65_bytes", append([]byte{singleSlotType}, make([]byte, 64)...)},
+		{"single_slot_192_bytes", append([]byte{singleSlotType}, make([]byte, singleSlotLeafSize-2)...)},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := ParseNode(tc.data, 0)
+			if err == nil {
+				t.Fatalf("expected error for %s, got nil", tc.name)
+			}
+			if !errors.Is(err, errSerializedPayloadTooShort) {
+				t.Fatalf("expected errSerializedPayloadTooShort for %s, got %v", tc.name, err)
+			}
+		})
+	}
 }

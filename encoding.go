@@ -99,6 +99,9 @@ func ParseNode(serializedNode []byte, depth byte) (VerkleNode, error) {
 }
 
 func parseLeafNode(serialized []byte, depth byte) (VerkleNode, error) {
+	if len(serialized) < leafChildrenOffset {
+		return nil, fmt.Errorf("leaf node payload is too short, expected at least %d, got %d (%w)", leafChildrenOffset, len(serialized), errSerializedPayloadTooShort)
+	}
 	bitlist := serialized[leafBitlistOffset : leafBitlistOffset+bitlistSize]
 	var values [NodeWidth][]byte
 	offset := leafChildrenOffset
@@ -117,7 +120,7 @@ func parseLeafNode(serialized []byte, depth byte) (VerkleNode, error) {
 
 	// Sanity check that we have at least 3*banderwagon.UncompressedSize bytes left in the serialized payload.
 	if len(serialized[leafCommitmentOffset:]) < 3*banderwagon.UncompressedSize {
-		return nil, fmt.Errorf("leaf node commitments are not the correct size, expected at least %d, got %d", 3*banderwagon.UncompressedSize, len(serialized[leafC1CommitmentOffset:]))
+		return nil, fmt.Errorf("leaf node commitments are not the correct size, expected at least %d, got %d (%w)", 3*banderwagon.UncompressedSize, len(serialized[leafCommitmentOffset:]), errSerializedPayloadTooShort)
 	}
 
 	if err := ln.c1.SetBytesUncompressed(serialized[leafC1CommitmentOffset:leafC1CommitmentOffset+banderwagon.UncompressedSize], true); err != nil {
@@ -135,6 +138,9 @@ func parseLeafNode(serialized []byte, depth byte) (VerkleNode, error) {
 }
 
 func parseEoAccountNode(serialized []byte, depth byte) (VerkleNode, error) {
+	if len(serialized) < eoaLeafSize {
+		return nil, fmt.Errorf("EoA leaf node payload is too short, expected at least %d, got %d (%w)", eoaLeafSize, len(serialized), errSerializedPayloadTooShort)
+	}
 	var values [NodeWidth][]byte
 	offset := leafStemOffset + StemSize + 2*banderwagon.UncompressedSize
 	values[0] = serialized[offset : offset+leafBasicDataSize] // basic data
@@ -155,6 +161,9 @@ func parseEoAccountNode(serialized []byte, depth byte) (VerkleNode, error) {
 }
 
 func parseSingleSlotNode(serialized []byte, depth byte) (VerkleNode, error) {
+	if len(serialized) < singleSlotLeafSize {
+		return nil, fmt.Errorf("single-slot leaf node payload is too short, expected at least %d, got %d (%w)", singleSlotLeafSize, len(serialized), errSerializedPayloadTooShort)
+	}
 	var values [NodeWidth][]byte
 	offset := leafStemOffset
 	ln := NewLeafNodeWithNoComms(serialized[offset:offset+StemSize], values[:])
